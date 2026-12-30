@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>January Exam Targets</title>
+  <style>
+body{pointer-events:none;user-select:none;-webkit-user-select:none;background:#fff;margin:0;font:clamp(12px,2vh,18px) system-ui;color:#18181b;font-variant-numeric:tabular-nums;overflow:hidden}
+main{box-sizing:border-box;width:calc(100% - 40px);height:95vh;max-width:1400px;margin:2.5vh auto;padding:2.6vh 2.2vw;}
+header,#nextTime{display:flex;justify-content:space-between}
+h1,p{margin:0;font:inherit}h1,th,#nextSubject,#nextTime{font-weight:500}
+section{padding:3vh 0}
+#nextSubject{font-size:4vh}
+#nextTime:not([hidden]){justify-content:start;gap:3vw;font-size:11vh;letter-spacing:-.05em;line-height:1.25}
+#nextTime span span+span{font-size:.45em;color:#999;letter-spacing:0;margin-left:4px}
+#nextDate,time,thead,[data-date],td:nth-child(4){color:#71717a}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:min(2vh,1.32vw)}
+tr>*:nth-child(n+4){text-align:right;width:8.5%}
+tbody tr{border-top:1px solid #ddd;height:6.65vh}
+thead th{vertical-align:bottom;padding-bottom:1.5vh}
+caption,td span[aria-hidden].block,.sr-only,main>p{display:none}
+[data-done]{opacity:.5}
+</style>
+</head>
+<body class="bg-white font-sans text-zinc-900 antialiased tabular-nums">
+  <main class="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-14">
+
+    <header class="flex items-baseline justify-between gap-4 text-sm">
+      <h1 class="font-medium">SEM Exam Targets</h1>
+      <time id="clock" class="text-right text-zinc-500"></time>
+    </header>
+
+    <section class="py-14 sm:py-24" aria-label="Next exam">
+      <p id="nextSubject" class="text-2xl font-medium tracking-tight sm:text-3xl"></p>
+      <p id="nextTime" class="mt-2 flex flex-wrap gap-x-4 text-5xl font-medium tracking-tighter sm:gap-x-7 sm:text-8xl"></p>
+      <p id="nextDate" class="mt-5 text-sm text-zinc-500"></p>
+    </section>
+
+    <table role="table" class="w-full text-left text-sm max-md:block">
+      <caption class="sr-only">Exam dates, internal marks, and final exam marks needed for each grade</caption>
+      <thead role="rowgroup" class="text-zinc-500 max-md:sr-only">
+        <tr role="row">
+          <td colspan="4"></td>
+          <th colspan="5" scope="colgroup" class="pb-4 text-right font-normal">Marks needed in the final, out of 70</th>
+        </tr>
+        <tr role="row" class="align-bottom *:pb-3 *:font-normal">
+          <th role="columnheader" scope="col">Subject</th>
+          <th role="columnheader" scope="col">Date</th>
+          <th role="columnheader" scope="col">Time left</th>
+          <th role="columnheader" scope="col" class="w-[8.5%] text-right whitespace-nowrap">Internal<br />/30</th>
+          <th role="columnheader" scope="col" class="w-[8.5%] text-right whitespace-nowrap"><span class="font-medium text-zinc-900">S</span><br />90+</th>
+          <th role="columnheader" scope="col" class="w-[8.5%] text-right whitespace-nowrap"><span class="font-medium text-zinc-900">A</span><br />80–89</th>
+          <th role="columnheader" scope="col" class="w-[8.5%] text-right whitespace-nowrap"><span class="font-medium text-zinc-900">B</span><br />70–79</th>
+          <th role="columnheader" scope="col" class="w-[8.5%] text-right whitespace-nowrap"><span class="font-medium text-zinc-900">C</span><br />60–69</th>
+          <th role="columnheader" scope="col" class="w-[8.5%] text-right whitespace-nowrap"><span class="font-medium text-zinc-900">Pass</span><br />min</th>
+        </tr>
+      </thead>
+      <tbody id="rows" role="rowgroup" class="max-md:block"></tbody>
+    </table>
+
+    <p class="mt-6 text-sm text-zinc-500">
+      <span class="md:hidden">Grades show marks needed in the final, out of 70. </span>
+    </p>
+  </main>
+
+  <script>
+    // s, a, b, c, pass: marks needed in the final. null = not possible.
+    const exams = [
+      { month: 0, day: 6,  subject: "BDA",                   internal: 27,   s: 63,   a: 53,   b: 43, c: 33, pass: 28 },
+      { month: 0, day: 8,  subject: "Computer Organization", internal: 21,   s: 69,   a: 59,   b: 49, c: 39, pass: 28 },
+      { month: 0, day: 12, subject: "PPL",                   internal: 21.5, s: 69,   a: 59,   b: 49, c: 39, pass: 28 },
+      { month: 0, day: 19, subject: "AT&CD",                 internal: 25,   s: 65,   a: 55,   b: 45, c: 35, pass: 28 },
+      { month: 0, day: 23, subject: "DAA",                   internal: 23.5, s: 67,   a: 57,   b: 47, c: 37, pass: 28 },
+      { month: 0, day: 25, subject: "SE",                    internal: 26,   s: 64,   a: 54,   b: 44, c: 34, pass: 28 },
+      { month: 0, day: 27, subject: "ML",                    internal: 24,   s: 66,   a: 56,   b: 46, c: 36, pass: 28 }
+    ];
+    const START_HOUR = 9; // exams start at 9:00 AM
+
+    const $ = id => document.getElementById(id);
+    const pad = n => String(n).padStart(2, "0");
+    const formatDate = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+    // Late in the year, a January exam belongs to next year.
+    function targetDate({ month, day }, now) {
+      const year = now.getFullYear() + (now.getMonth() > month + 1 ? 1 : 0);
+      return new Date(year, month, day, START_HOUR);
+    }
+
+    function split(ms) {
+      const s = Math.floor(ms / 1000);
+      return { d: Math.floor(s / 86400), h: Math.floor(s / 3600) % 24, m: Math.floor(s / 60) % 60, s: s % 60 };
+    }
+
+    function timeLeft(target, now) {
+      if (target > now) {
+        const { d, h, m } = split(target - now);
+        return `${d}d ${pad(h)}h ${pad(m)}m`;
+      }
+      return target.toDateString() === now.toDateString() ? "Today" : "Done";
+    }
+
+    function cell(label, value, extra = "") {
+      const content = value ?? `<span aria-hidden="true" class="text-zinc-400">–</span><span class="sr-only">Not possible</span>`;
+      return `
+        <td role="cell" class="md:py-4 md:text-right ${extra}">
+          <span aria-hidden="true" class="mb-0.5 block text-xs font-normal text-zinc-500 md:hidden">${label}</span>${content}
+        </td>`;
+    }
+
+    // Rows are built once. Each tick only updates text.
+    $("rows").innerHTML = exams.map(e => `
+      <tr role="row" class="border-t border-zinc-200 data-done:opacity-50 max-md:grid max-md:grid-cols-6 max-md:gap-y-1 max-md:py-5">
+        <th role="rowheader" scope="row" class="text-left font-medium max-md:col-span-4 max-md:text-base md:py-4">${e.subject.replace("&", "&amp;")}</th>
+        <td role="cell" data-date class="whitespace-nowrap text-zinc-500 max-md:col-span-2 max-md:text-right max-md:leading-6 md:py-4"></td>
+        <td role="cell" data-left class="whitespace-nowrap max-md:col-span-6 max-md:mb-3 md:py-4"></td>
+        ${cell("Internal", e.internal, "text-zinc-500")}
+        ${cell("S", e.s)}${cell("A", e.a)}${cell("B", e.b)}${cell("C", e.c)}
+        ${cell("Pass", e.pass, "font-medium")}
+      </tr>`).join("");
+
+    const rows = [...$("rows").rows].map(tr => ({
+      tr, date: tr.querySelector("[data-date]"), left: tr.querySelector("[data-left]")
+    }));
+
+    $("nextTime").innerHTML = ["d", "h", "m", "s"].map(u =>
+      `<span><span data-unit="${u}"></span><span class="ml-0.5 text-[0.45em] tracking-normal text-zinc-400">${u}</span></span>`).join("");
+    const units = [...document.querySelectorAll("[data-unit]")];
+
+    function setText(el, text) {
+      if (el.textContent !== text) el.textContent = text;
+    }
+
+    function tick() {
+      const now = new Date();
+      setText($("clock"), `${formatDate(now)}, ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`);
+
+      const targets = exams.map(e => targetDate(e, now));
+      rows.forEach((row, i) => {
+        const left = timeLeft(targets[i], now);
+        setText(row.date, formatDate(targets[i]));
+        setText(row.left, left);
+        row.tr.toggleAttribute("data-done", left === "Done");
+      });
+
+      const next = targets.findIndex(t => t > now);
+      const finished = next === -1;
+      $("nextTime").hidden = $("nextDate").hidden = finished;
+      if (finished) return setText($("nextSubject"), "No exams left.");
+
+      const parts = split(targets[next] - now);
+      setText($("nextSubject"), exams[next].subject);
+      setText($("nextDate"), `${formatDate(targets[next])}, ${START_HOUR}:00 AM`);
+      units.forEach(el => setText(el, el.dataset.unit === "d" ? String(parts.d) : pad(parts[el.dataset.unit])));
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>
